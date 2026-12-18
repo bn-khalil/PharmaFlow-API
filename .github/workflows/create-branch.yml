@@ -4,12 +4,21 @@ on:
     issues:
         types: 
             - opened
+permissions:
+  contents: write
+  issues: write
 
 jobs:
     create-branch:
+        name: Create branch from issue
         runs-on: ubuntu-latest
+        timeout-minutes: 5
+
         steps:
             - name: Create Branch Issue
+              id: create_branch
               uses: robvanderleek/create-issue-branch@main
+              with:
+                issue: ${{ github.event.issue.number }}
               env:
                 GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
