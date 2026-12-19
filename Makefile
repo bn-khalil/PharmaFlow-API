@@ -5,7 +5,7 @@ COMPOSE := docker compose
 all: up
 
 up:
-    $(COMPOSE) up -d --build
+	$(COMPOSE) up -d --build
 
 build:
 	$(COMPOSE) build
