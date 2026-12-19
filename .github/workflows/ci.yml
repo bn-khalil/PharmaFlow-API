@@ -1,4 +1,5 @@
-name: PharmaFlow CI 
+
+name: PharmaFlow CI
 
 on:
   push:
@@ -19,73 +20,67 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Build and test
+  build-and-test:
+    name: Build and test PharmaFlow
     environment: ci
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     env:
-      DB_HOST: ${{ vars.DB_HOST }}
+      DB_HOST: 127.0.0.1
       DB_PORT: ${{ vars.DB_PORT }}
       DB_NAME: ${{ vars.DB_NAME }}
       DB_USER: ${{ vars.DB_USER }}
+
       SERVER_PORT: ${{ vars.SERVER_PORT }}
       API_VERSION: ${{ vars.API_VERSION }}
-      REDIS_HOST: ${{ vars.REDIS_HOST }}
+
+      REDIS_HOST: 127.0.0.1
       REDIS_PORT: ${{ vars.REDIS_PORT }}
+      DOCKER_REDIS_HOST: ${{ vars.DOCKER_REDIS_HOST }}
+
       MAIL_HOST: ${{ vars.MAIL_HOST }}
       MAIL_PORT: ${{ vars.MAIL_PORT }}
       MAIL_USER: ${{ vars.MAIL_USER }}
+
       JWT_EXPIRATION: ${{ vars.JWT_EXPIRATION }}
+
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID: ${{ vars.SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID }}
-
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_DB: ${{ vars.DB_NAME }}
-          POSTGRES_USER: ${{ vars.DB_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD }}
-        ports:
-          - "${{ vars.DB_PORT }}:${{ vars.DB_PORT }}"
-        options: >-
-          --health-cmd "pg_isready -U ${{ vars.DB_USER }} -d ${{ vars.DB_NAME }}"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-
-      redis:
-        image: redis:7-alpine
-        ports:
-          - "${{ vars.REDIS_PORT }}:${{ vars.REDIS_PORT }}"
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 12
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
           cache: maven
 
-      - name: Verify Maven wrapper
-        run: ./mvnw --version
-
-      - name: Build and test
+      - name: Build and start Compose stack
         env:
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-        run: ./mvnw --batch-mode --no-transfer-progress --update-snapshots verify
+        run: make up
+
+      - name: Test
+        env:
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop Compose stack
+        if: always()
+        run: make down
 
       - name: Upload test reports
         if: ${{ !cancelled() }}

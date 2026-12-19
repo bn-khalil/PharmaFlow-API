@@ -1,3 +1,4 @@
+
 volumes:
   postgres_data:
   upload_vol:
@@ -10,13 +11,35 @@ networks:
 services:
   database:
     image: postgres:15-alpine
-    container_name: pharmaflow-db
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - pharmaflow-net
+    restart: on-failure
+
+  cache:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_vol:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     networks:
       - pharmaflow-net
     restart: on-failure
@@ -25,31 +48,42 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: pharmaflow-api
-    env_file:
-      - .env
     environment:
-      SPRING_DATA_REDIS_HOST: ${DOCKER_REDIS_HOST}
-      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
-      SPRING_REDIS_HOST: ${DOCKER_REDIS_HOST}
-      SPRING_REDIS_PORT: ${REDIS_PORT}
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+
+      SERVER_PORT: ${SERVER_PORT:-9090}
+      API_VERSION: ${API_VERSION:-v1}
+
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT}
+      MAIL_USER: ${MAIL_USER}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID: ${SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_ID}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET: ${SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GOOGLE_CLIENT_SECRET}
+
+      SPRING_DATA_REDIS_HOST: cache
+      SPRING_DATA_REDIS_PORT: 6379
+
     ports:
-      - "${SERVER_PORT}:${SERVER_PORT}"
+      - "${SERVER_PORT:-9090}:${SERVER_PORT:-9090}"
+
     volumes:
       - upload_vol:/app/uploads/products
-    depends_on:
-      - database
-      - cache
-    networks:
-      - pharmaflow-net
-    restart: on-failure
 
-  cache:
-    image: redis:7-alpine
-    container_name: pharmaflow-cache
-    command: redis-server --appendonly yes
-    volumes:
-      - redis_vol:/data
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+
     networks:
       - pharmaflow-net
     restart: on-failure
