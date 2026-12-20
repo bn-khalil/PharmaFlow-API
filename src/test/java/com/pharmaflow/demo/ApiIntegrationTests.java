@@ -28,10 +28,12 @@ class ApiIntegrationTests {
     }
 
     @Test
-    void categoryListingRejectsAnonymousRequests() throws Exception {
+    void categoryListingRedirectsAnonymousRequestsToOAuthLogin() throws Exception {
         HttpResponse<String> response = get("/api/v1/categories");
 
-        assertThat(response.statusCode()).isEqualTo(403);
+        assertThat(response.statusCode()).isEqualTo(302);
+        assertThat(response.headers().firstValue("Location").orElse(""))
+                .contains("/oauth2/authorization/google");
     }
 
     private HttpResponse<String> get(String path) throws Exception {
