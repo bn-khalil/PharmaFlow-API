@@ -14,8 +14,14 @@ FROM eclipse-temurin:25-jre
 
 WORKDIR /pharmaflow
 
-COPY --from=build /pharmaflow/target/*.jar pharmaflow.jar
+RUN addgroup -S -g 10001 appgroup && \
+    adduser -S -D -H -u 10001 -G appgroup appuser
+
+    COPY --from=build --chown=appuser:appgroup \
+    /pharmaflow/target/*.jar ./pharmaflow.jar
+
+USER appuser:appgroup
 
 EXPOSE 9090
 
-ENTRYPOINT ["java", "-jar", "pharmaflow.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-jar", "pharmaflow.jar"]
