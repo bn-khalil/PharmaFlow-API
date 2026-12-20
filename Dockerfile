@@ -4,21 +4,14 @@ RUN apk add --no-cache maven
 
 WORKDIR /pharmaflow
 
-COPY pom.xml .
+FROM eclipse-temurin:25-jre-alpine
 
-COPY src ./src
-
-RUN mvn clean package -DskipTests
-
-FROM eclipse-temurin:25-jre
-
-WORKDIR /pharmaflow
+WORKDIR /app
 
 RUN addgroup -S -g 10001 appgroup && \
     adduser -S -D -H -u 10001 -G appgroup appuser
 
-    COPY --from=build --chown=appuser:appgroup \
-    /pharmaflow/target/*.jar ./pharmaflow.jar
+COPY --chown=appuser:appgroup target/*.jar ./pharmaflow.jar
 
 USER appuser:appgroup
 
