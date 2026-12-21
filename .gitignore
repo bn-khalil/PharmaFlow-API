@@ -35,3 +35,13 @@ build/
 .vscode/
 .env
 src/main/resources/application.yml
+
+
+.git
+.github
+.idea
+.vscode
+target
+.env
+.env.*
+*.log
