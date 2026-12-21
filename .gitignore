@@ -39,6 +39,11 @@ src/main/resources/application.yml
 
 .git
 .github
+!.github/
+.github/*
+!.github/workflows/
+.github/workflows/*
+!.github/workflows/cd.yml
 .idea
 .vscode
 target
