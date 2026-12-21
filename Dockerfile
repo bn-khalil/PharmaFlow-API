@@ -1,9 +1,3 @@
-FROM eclipse-temurin:25-jdk-alpine AS build
-
-RUN apk add --no-cache maven
-
-WORKDIR /pharmaflow
-
 FROM eclipse-temurin:25-jre-alpine
 
 WORKDIR /app
